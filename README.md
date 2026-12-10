@@ -1,5 +1,12 @@
 # AgentShareBridge（转发到 AI Agent）
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2B-0078D4)
+![WinUI 3](https://img.shields.io/badge/WinUI%203-MSIX-512BD4)
+![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)
+
+**中文** | [English](README_EN.md)
+
 Windows 分享桥：把自己注册成系统分享目标（Share Target），让微信电脑版
 「多选聊天记录 → 转发 → 转发到其他应用」的列表里出现本应用，
 一键把聊天记录交给 **Kimi Code** 或 **OpenCode** 处理。
