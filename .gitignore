@@ -4,3 +4,6 @@ build/
 *.pfx
 *.user
 __pycache__/
+
+# 本机私有 agent 指南（含机器特定信息，勿提交）
+AGENTS.md
