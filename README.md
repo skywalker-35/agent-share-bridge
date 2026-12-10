@@ -4,6 +4,12 @@ Windows 分享桥：把自己注册成系统分享目标（Share Target），让
 「多选聊天记录 → 转发 → 转发到其他应用」的列表里出现本应用，
 一键把聊天记录交给 **Kimi Code** 或 **OpenCode** 处理。
 
+## 界面预览
+
+| 主窗口：内容 → 目标 → 提示词，三步确认 | 会话/模型搜索浮出层（支持过滤） |
+| --- | --- |
+| <img src="docs/screenshots/main-window.png" width="440" alt="主窗口"> | <img src="docs/screenshots/model-search.png" width="440" alt="模型搜索浮出层"> |
+
 ## 原理
 
 - 微信 PC 版 4.0 的「转发到其他应用」走 Windows 系统级 Share Target 契约，
