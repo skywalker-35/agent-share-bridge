@@ -60,7 +60,7 @@ terminal:
    `opencode service start` and polls readiness when not running
 2. Sessions: `GET /api/session?archived=false&parentID=null`, filtered
    client-side by normalized working directory, with busy/idle state
-   (🟣 running / 🟢 idle in the picker)
+   (purple pause icon = running, green check icon = idle in the picker)
 3. Models: `GET /api/model` + `GET /api/model/default`
 4. Send: new session `POST /api/session` (title/directory/model in one go)
    → `POST /api/session/{id}/prompt`; existing sessions can switch model
@@ -79,6 +79,20 @@ Kimi Code has no service API, so it stays CLI two-stage:
 re-attach to the same session interactively. The session list is read
 directly from `sessions/wd_*/session_*/state.json` under `KIMI_CODE_HOME`
 (millisecond-fast), and the model list is parsed from `config.toml`.
+
+## Download & install (no build)
+
+Grab the latest `.msix` and `.cer` from
+[Releases](https://github.com/skywalker-35/agent-share-bridge/releases/latest).
+MSIX sideloading requires the signing certificate to be trusted, so import
+it first (admin PowerShell):
+
+```powershell
+Import-Certificate -FilePath .\AgentShareBridge_<version>_x64.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage .\AgentShareBridge_<version>_x64.msix
+```
+
+Later upgrades only need the new msix — same certificate, no re-import.
 
 ## Build & install
 

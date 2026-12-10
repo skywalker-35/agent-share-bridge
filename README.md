@@ -52,7 +52,7 @@ opencode v2 的默认形态是常驻后台服务（`opencode service`），TUI/C
 1. 发现服务：读 `~\.local\state\opencode\service.json`（url + Basic 认证密码），
    `GET /api/info` 健康检查；没在运行就自动 `opencode service start` 并轮询就绪
 2. 列会话：`GET /api/session?archived=false&parentID=null`（客户端按工作目录
-   规范化过滤，含 busy/idle 状态——下拉框里 🟣 前缀表示 agent 正在执行、🟢 空闲）
+   规范化过滤，含 busy/idle 状态——下拉框里紫色暂停图标表示 agent 正在执行、绿色对勾图标表示空闲）
 3. 列模型：`GET /api/model` + `/api/model/default`（enabled 过滤、默认模型标注）
 4. 发送：新会话 `POST /api/session`（标题/工作目录/模型一次带齐）→
    `POST /api/session/{id}/prompt`；已有会话可先 `POST …/model` 切模型
@@ -68,6 +68,19 @@ kimi 没有 service API，保持 CLI 两段式：先 `kimi -p <prompt> -S <id>` 
 回答，再 `kimi -S <id>` 接回同一会话进入交互模式。会话列表直读
 `KIMI_CODE_HOME` 下 `sessions/wd_*/session_*/state.json`（毫秒级），
 模型列表解析 `config.toml`。
+
+## 下载安装（免构建）
+
+从 [Releases](https://github.com/skywalker-35/agent-share-bridge/releases/latest)
+下载最新版的 `.msix` 和 `.cer`。MSIX 旁加载要求签名证书被系统信任，
+首次安装先导入证书（管理员 PowerShell）：
+
+```powershell
+Import-Certificate -FilePath .\AgentShareBridge_<版本>_x64.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage .\AgentShareBridge_<版本>_x64.msix
+```
+
+之后升级新版本直接装 msix 即可（同一证书签名，无需重复导入）。
 
 ## 构建与安装
 
