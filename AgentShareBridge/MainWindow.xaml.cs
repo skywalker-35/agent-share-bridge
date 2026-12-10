@@ -104,9 +104,12 @@ namespace AgentShareBridge
             public long UpdatedAt { get; set; }
             /// <summary>agent 正在执行中（v2 API 的 busy &gt; idle）</summary>
             public bool Busy { get; set; }
-            // 状态点：🟣 运行中 / 🟢 空闲；新会话、加载占位项无 Id，只显示文字
-            public override string ToString() =>
-                Id == null ? Label : (Busy ? "🟣 " : "🟢 ") + Label;
+            // 列表项状态图标：运行中 busy / 空闲 idle；新会话、加载占位项无 Id，不显示图标
+            public Microsoft.UI.Xaml.Media.ImageSource? StatusIcon =>
+                Id == null ? null : LoadIcon(Busy ? "busy" : "idle");
+            public Visibility StatusIconVisibility =>
+                StatusIcon == null ? Visibility.Collapsed : Visibility.Visible;
+            public override string ToString() => Label;
         }
 
         /// <summary>无分享内容（或接收失败）时，只留卡片 1 显示说明，其余卡片整片折叠</summary>
@@ -190,12 +193,8 @@ namespace AgentShareBridge
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var iconText = new Microsoft.UI.Xaml.Controls.TextBlock
-                {
-                    Text = IconForFile(f), FontSize = 12,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 6, 0)
-                };
+                var iconImage = MakeIcon(IconNameForFile(f));
+                iconImage.Margin = new Thickness(0, 0, 6, 0);
                 var pathText = new Microsoft.UI.Xaml.Controls.TextBlock
                 {
                     Text = Path.GetRelativePath(payload.Dir, f),
@@ -210,7 +209,7 @@ namespace AgentShareBridge
                 };
                 Grid.SetColumn(pathText, 1);
                 Grid.SetColumn(sizeText, 2);
-                rowGrid.Children.Add(iconText);
+                rowGrid.Children.Add(iconImage);
                 rowGrid.Children.Add(pathText);
                 rowGrid.Children.Add(sizeText);
 
@@ -361,7 +360,7 @@ namespace AgentShareBridge
             bool dirOk = Directory.Exists(dir);
             _selectedSession = null;
             RefreshSessionPickerLabel();
-            FillSessionList(new List<SessionItem>(), dirOk ? "⏳ 正在加载会话…" : null);
+            FillSessionList(new List<SessionItem>(), dirOk ? "正在加载会话…" : null);
 
             if (!dirOk)
             {
@@ -694,7 +693,7 @@ namespace AgentShareBridge
                     _allModels = new List<ModelItem>();
                     _selectedModel = null;
                     RefreshModelPickerLabel();
-                    FillModelList(_allModels, true, "⏳ 正在连接 opencode 服务…");
+                    FillModelList(_allModels, true, "正在连接 opencode 服务…");
                 }
 
                 var api = await OpenCodeApi.EnsureRunningAsync();
@@ -954,14 +953,23 @@ namespace AgentShareBridge
             if (AutoApproveCheck.IsEnabled && AutoApproveCheck.IsChecked == true) AddSummaryText("· 自动批准");
             if (session?.Busy == true)
             {
-                var warn = new Microsoft.UI.Xaml.Controls.TextBlock
+                AddSummaryText("·");
+                var warnRow = new StackPanel
                 {
-                    Text = "· ⚠ 该会话正在运行中", FontSize = 12,
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var warnIcon = MakeIcon("warn");
+                warnIcon.Margin = new Thickness(0, 0, 4, 0);
+                warnRow.Children.Add(warnIcon);
+                warnRow.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock
+                {
+                    Text = "该会话正在运行中", FontSize = 12,
                     VerticalAlignment = VerticalAlignment.Center,
                     Foreground = ResolveSystemBrush("SystemFillColorCautionBrush",
                         Windows.UI.Color.FromArgb(255, 252, 167, 38))
-                };
-                panel.Add(warn);
+                });
+                panel.Add(warnRow);
             }
         }
 
@@ -995,20 +1003,33 @@ namespace AgentShareBridge
             SendSummaryPanel.Children.Add(chip);
         }
 
-        /// <summary>文件类型小图标，提升清单扫读性</summary>
-        private static string IconForFile(string path)
+        /// <summary>Assets/icons 下的 SVG 图标（线性双色风格，深浅主题均直接可用）</summary>
+        private static Microsoft.UI.Xaml.Media.Imaging.SvgImageSource LoadIcon(string name) =>
+            new(new Uri($"ms-appx:///Assets/icons/{name}.svg"));
+
+        private static Microsoft.UI.Xaml.Controls.Image MakeIcon(string name, double size = 14) =>
+            new()
+            {
+                Source = LoadIcon(name),
+                Width = size,
+                Height = size,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+        /// <summary>文件类型对应的图标资源名，提升清单扫读性</summary>
+        private static string IconNameForFile(string path)
         {
             string ext = Path.GetExtension(path).ToLowerInvariant();
             return ext switch
             {
-                ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" => "🖼️",
-                ".xlsx" or ".xls" or ".csv" => "📊",
-                ".txt" or ".md" or ".log" => "📄",
-                ".zip" or ".rar" or ".7z" => "📦",
-                ".html" or ".htm" => "🌐",
-                ".mp4" or ".mov" or ".avi" => "🎬",
-                ".mp3" or ".wav" or ".m4a" => "🎵",
-                _ => "📎"
+                ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" => "image",
+                ".xlsx" or ".xls" or ".csv" => "excel",
+                ".txt" or ".md" or ".log" => "doc",
+                ".zip" or ".rar" or ".7z" => "zip",
+                ".html" or ".htm" => "web",
+                ".mp4" or ".mov" or ".avi" => "video",
+                ".mp3" or ".wav" or ".m4a" => "audio",
+                _ => "clip"
             };
         }
 

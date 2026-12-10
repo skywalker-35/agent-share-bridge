@@ -211,7 +211,21 @@
                                                  KeyDown="SessionSearchBox_KeyDown"/>
                                         <ListView x:Name="SessionList" Height="340" FontSize="12.5"
                                                   IsItemClickEnabled="True" SelectionMode="None"
-                                                  ItemClick="SessionList_ItemClick"/>
+                                                  ItemClick="SessionList_ItemClick">
+                                            <ListView.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <Image Source="{Binding StatusIcon}"
+                                                               Visibility="{Binding StatusIconVisibility}"
+                                                               Width="14" Height="14"
+                                                               VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Label}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ListView.ItemTemplate>
+                                        </ListView>
                                     </StackPanel>
                                 </Flyout>
                             </DropDownButton.Flyout>
