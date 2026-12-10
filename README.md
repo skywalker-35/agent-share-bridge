@@ -6,9 +6,15 @@ Windows 分享桥：把自己注册成系统分享目标（Share Target），让
 
 ## 界面预览
 
-| 主窗口：内容 → 目标 → 提示词，三步确认 | 会话/模型搜索浮出层（支持过滤） |
-| --- | --- |
-| <img src="docs/screenshots/main-window.png" width="440" alt="主窗口"> | <img src="docs/screenshots/model-search.png" width="440" alt="模型搜索浮出层"> |
+<p align="center">
+  <img src="docs/screenshots/main-window.png" width="560" alt="主窗口"><br>
+  <sub>主窗口：收到的内容 → 发送目标（agent / 目录 / 会话 / 模型）→ 提示词，三步确认后发送</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/model-search.png" width="560" alt="模型搜索浮出层"><br>
+  <sub>会话与模型选择器：顶部搜索框即时过滤，30+ 模型也能快速定位</sub>
+</p>
 
 ## 原理
 
