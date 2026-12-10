@@ -1,0 +1,6 @@
+bin/
+obj/
+build/
+*.pfx
+*.user
+__pycache__/

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentShareBridge 界面重设计稿 · v2</title>
+<style>
+  /* ============ Fluent 主题令牌 ============ */
+  :root {
+    --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    --radius-card: 8px;
+    --radius-ctl: 6px;
+  }
+  [data-theme="light"] {
+    --bg: #f3f3f3;
+    --bg-noise: radial-gradient(1200px 600px at 20% -10%, rgba(0,103,192,.06), transparent 60%),
+                radial-gradient(900px 500px at 90% 110%, rgba(0,120,212,.05), transparent 60%);
+    --card: #ffffff;
+    --card-border: rgba(0,0,0,.07);
+    --ctl: #fbfbfb;
+    --ctl-border: rgba(0,0,0,.14);
+    --ctl-border-bottom: rgba(0,0,0,.45);
+    --text: #1b1b1b;
+    --text-2: #5f5f5f;
+    --text-3: #8a8a8a;
+    --accent: #0067c0;
+    --accent-hover: #1975c5;
+    --accent-press: #1b6db1;
+    --on-accent: #ffffff;
+    --accent-soft: rgba(0,103,192,.09);
+    --subtle-hover: rgba(0,0,0,.05);
+    --subtle-press: rgba(0,0,0,.08);
+    --ok: #0f7b0f;
+    --busy: #c239b3;
+    --shadow-card: 0 2px 8px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.05);
+    --preview-bg: #f7f7f7;
+  }
+  [data-theme="dark"] {
+    --bg: #202020;
+    --bg-noise: radial-gradient(1200px 600px at 20% -10%, rgba(76,194,255,.05), transparent 60%),
+                radial-gradient(900px 500px at 90% 110%, rgba(0,120,212,.06), transparent 60%);
+    --card: rgba(255,255,255,.045);
+    --card-border: rgba(255,255,255,.09);
+    --ctl: rgba(255,255,255,.06);
+    --ctl-border: rgba(255,255,255,.14);
+    --ctl-border-bottom: rgba(255,255,255,.5);
+    --text: #ffffff;
+    --text-2: #c9c9c9;
+    --text-3: #9a9a9a;
+    --accent: #4cc2ff;
+    --accent-hover: #6fcdff;
+    --accent-press: #2da5e8;
+    --on-accent: #0f1b26;
+    --accent-soft: rgba(76,194,255,.14);
+    --subtle-hover: rgba(255,255,255,.08);
+    --subtle-press: rgba(255,255,255,.05);
+    --ok: #6ccb5f;
+    --busy: #d16bc2;
+    --shadow-card: 0 2px 10px rgba(0,0,0,.35);
+    --preview-bg: rgba(0,0,0,.22);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: #565656;
+    min-height: 100vh;
+    padding: 40px 20px 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    color: #fff;
+  }
+
+  /* ============ 页面外层（说明区） ============ */
+  .page-head { text-align: center; }
+  .page-head h1 { font-family: var(--font-display); font-size: 22px; font-weight: 600; }
+  .page-head p { font-size: 13px; opacity: .75; margin-top: 6px; }
+  .theme-switch {
+    margin-top: 14px; display: inline-flex; gap: 0;
+    background: rgba(255,255,255,.12); border-radius: 999px; padding: 3px;
+  }
+  .theme-switch button {
+    border: 0; background: transparent; color: #fff; opacity: .7;
+    font: 12.5px var(--font); padding: 5px 16px; border-radius: 999px; cursor: pointer;
+  }
+  .theme-switch button.on { background: #fff; color: #222; opacity: 1; font-weight: 600; }
+
+  /* ============ 窗口外壳（模拟应用窗口） ============ */
+  .window {
+    width: 600px; max-width: 94vw;
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.12);
+    font-size: 13px;
+  }
+  .titlebar {
+    height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+    background: var(--bg); color: var(--text-2);
+    border-bottom: 1px solid var(--card-border);
+  }
+  .titlebar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); opacity: .8; }
+  .titlebar span { font-size: 12px; }
+  .titlebar .win-btns { margin-left: auto; display: flex; gap: 2px; opacity: .6; font-size: 12px; }
+  .titlebar .win-btns i { font-style: normal; padding: 2px 12px; }
+
+  .app {
+    background: var(--bg); background-image: var(--bg-noise);
+    color: var(--text);
+    padding: 14px 16px 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+
+  /* ============ 卡片通用 ============ */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    padding: 10px 14px;
+  }
+  .card-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .step-badge {
+    flex: none; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    align-self: center;
+  }
+  .card-head h2 { font-family: var(--font-display); font-size: 14.5px; font-weight: 600; }
+  .card-head .head-note { font-size: 12px; color: var(--text-3); }
+  .card-head .head-action { margin-left: auto; }
+
+  /* ============ 控件 ============ */
+  label.flabel { display: block; font-size: 12.5px; font-weight: 600; margin: 8px 0 4px; color: var(--text); }
+  label.flabel:first-of-type { margin-top: 0; }
+  label.flabel .hint { font-weight: 400; color: var(--text-3); margin-left: 6px; }
+
+  .ctl {
+    width: 100%; font: 13px var(--font); color: var(--text);
+    background: var(--ctl);
+    border: 1px solid var(--ctl-border);
+    border-bottom-color: var(--ctl-border-bottom);
+    border-radius: var(--radius-ctl);
+    padding: 7px 10px;
+    outline: none;
+  }
+  .ctl:focus { border-color: var(--accent); border-bottom-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+  select.ctl { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%), linear-gradient(135deg, var(--text-2) 50%, transparent 50%); background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+  textarea.ctl { resize: vertical; min-height: 60px; line-height: 1.55; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .two-col .flabel { grid-row: 1; }
+
+  .btn {
+    font: 13.5px var(--font); border-radius: var(--radius-ctl); cursor: pointer;
+    padding: 7px 18px; border: 1px solid var(--ctl-border);
+    background: var(--ctl); color: var(--text);
+    transition: background .12s;
+  }
+  .btn:hover { background: var(--subtle-hover); }
+  .btn:active { background: var(--subtle-press); }
+  .btn.small { padding: 4px 12px; font-size: 12.5px; }
+  .btn.accent { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; padding: 8px 26px; }
+  .btn.accent:hover { background: var(--accent-hover); }
+  .btn.accent:active { background: var(--accent-press); }
+
+  /* ============ 分段控件（Agent 选择） ============ */
+  .seg {
+    display: flex; background: var(--ctl); border: 1px solid var(--ctl-border);
+    border-radius: var(--radius-ctl); padding: 3px; gap: 3px;
+  }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: var(--text-2);
+    font: 13px var(--font); padding: 6px 0; border-radius: 4px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+  }
+  .seg button:hover { background: var(--subtle-hover); }
+  .seg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18), 0 0 0 1px var(--card-border); }
+  .seg .tag { font-size: 10.5px; padding: 1px 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  /* ============ 卡片 1：文件清单 ============ */
+  .share-meta {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 12.5px; color: var(--text-2);
+    background: var(--accent-soft); border-radius: var(--radius-ctl);
+    padding: 6px 12px; margin-bottom: 8px;
+  }
+  .share-meta b { color: var(--text); font-weight: 600; }
+  .share-meta .path { font-family: Consolas, monospace; font-size: 11.5px; color: var(--text-3); }
+  .share-meta .btn { margin-left: auto; }
+
+  .file-tools { display: flex; align-items: center; margin-bottom: 6px; }
+  .file-tools .count { margin-left: auto; font-size: 12px; color: var(--text-2); }
+  .file-list { max-height: 104px; overflow-y: auto; display: flex; flex-direction: column; }
+  .file-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 4px 8px; border-radius: 5px; cursor: pointer;
+  }
+  .file-row:hover { background: var(--subtle-hover); }
+  .file-row input { accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+  .file-row .ficon { flex: none; width: 26px; height: 26px; border-radius: 5px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .file-row .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-row .fsize { margin-left: auto; flex: none; font-size: 12px; color: var(--text-3); }
+
+  /* ============ 卡片 2 ============ */
+  .dir-row { display: flex; gap: 8px; }
+  .dir-row .ctl { flex: 1; }
+  .dir-row .btn { flex: none; }
+  .session-opt { display: flex; align-items: center; gap: 6px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .status-dot.idle { background: var(--ok); }
+  .status-dot.busy { background: var(--busy); }
+
+  /* ============ 卡片 3：预览 / 高级 / 底栏 ============ */
+  .preview {
+    margin-top: 8px; background: var(--preview-bg);
+    border: 1px dashed var(--ctl-border); border-radius: var(--radius-ctl);
+    padding: 8px 12px;
+  }
+  .preview .pv-title { font-size: 11.5px; font-weight: 600; color: var(--text-3); letter-spacing: .4px; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .preview .pv-title .live { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .preview pre {
+    font: 12px/1.6 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap;
+    color: var(--text-2); word-break: break-all;
+    max-height: 60px; overflow-y: auto;
+  }
+  .preview pre .sub { color: var(--accent); font-weight: 600; }
+
+  details.advanced { margin-top: 8px; }
+  details.advanced summary {
+    cursor: pointer; font-size: 12.5px; color: var(--text-2); font-weight: 600;
+    list-style: none; display: flex; align-items: center; gap: 6px;
+    padding: 4px 2px; user-select: none;
+  }
+  details.advanced summary::before { content: "›"; display: inline-block; transition: transform .15s; color: var(--text-3); }
+  details.advanced[open] summary::before { transform: rotate(90deg); }
+  details.advanced summary:hover { color: var(--text); }
+  .adv-body { padding: 8px 0 2px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .adv-body label { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--text); cursor: pointer; }
+  .adv-body input { accent-color: var(--accent); margin-top: 2px; }
+  .adv-body .sub-hint { color: var(--text-3); font-size: 11.5px; }
+
+  .send-summary {
+    margin-top: 8px; padding: 7px 12px;
+    background: var(--preview-bg); border-radius: var(--radius-ctl);
+    font-size: 12.5px; color: var(--text-2);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .send-summary .chip {
+    background: var(--accent-soft); color: var(--accent);
+    border-radius: 99px; padding: 1px 9px; font-size: 11.5px; font-weight: 600;
+  }
+  .send-summary .warn { color: var(--busy); font-weight: 600; }
+
+  .footer { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .footer .spacer { flex: 1; }
+
+  /* ============ 设计说明区 ============ */
+  .notes { width: 600px; max-width: 94vw; color: #eaeaea; font-size: 13px; line-height: 1.7; }
+  .notes h3 { font-size: 15px; margin: 22px 0 8px; }
+  .notes table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .notes th, .notes td { border: 1px solid rgba(255,255,255,.18); padding: 6px 10px; text-align: left; vertical-align: top; }
+  .notes th { background: rgba(255,255,255,.08); }
+  .notes code { background: rgba(255,255,255,.12); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .notes ul { padding-left: 20px; }
+  .notes li { margin: 3px 0; }
+
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-thumb { background: rgba(128,128,128,.4); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>AgentShareBridge · 界面重设计稿 v2</h1>
+  <p>三段式纵向卡片 · 内嵌实时预览 · Fluent 高保真 · 交互可点（分段/复选/输入均会联动）</p>
+  <div class="theme-switch">
+    <button id="btnLight" onclick="setTheme('light')">浅色</button>
+    <button id="btnDark" onclick="setTheme('dark')">深色</button>
+  </div>
+</div>
+
+<!-- ================= 应用窗口 mock ================= -->
+<div class="window" id="win">
+  <div class="titlebar">
+    <div class="dot"></div><span>转发到 AI Agent</span>
+    <div class="win-btns"><i>—</i><i>▢</i><i>✕</i></div>
+  </div>
+
+  <div class="app">
+
+    <!-- ========== 卡片 1：收到什么 ========== -->
+    <section class="card">
+      <div class="card-head">
+        <span class="step-badge">1</span>
+        <h2>收到的内容</h2>
+        <span class="head-note" id="fileCount">已选 5 个文件 · 12.4 MB</span>
+        <span class="head-action">
+          <button class="btn small" onclick="setAllFiles(true)">全选</button>
+          <button class="btn small" style="margin-left:4px" onclick="setAllFiles(false)">全不选</button>
+        </span>
+      </div>
+
+      <div class="share-meta">
+        来自 <b>微信</b> · 已存到
+        <span class="path">AgentShares\20261208_103022</span>
+        <button class="btn small" title="在资源管理器中打开分享目录">打开目录</button>
+      </div>
+
+      <div class="file-list" id="fileList"></div>
+    </section>
+
+    <!-- ========== 卡片 2：发到哪里 ========== -->
+    <section class="card">
+      <div class="card-head">
+        <span class="step-badge">2</span>
+        <h2>发送目标</h2>
+        <span class="head-note">选 agent、目录、会话与模型</span>
+      </div>
+
+      <div class="seg" id="agentSeg">
+        <button class="on" data-agent="kimi" onclick="pickAgent(this)">Kimi Code</button>
+        <button data-agent="opencode" onclick="pickAgent(this)">OpenCode <span class="tag">service</span></button>
+      </div>
+
+      <label class="flabel">工作目录<span class="hint">手改后回车或点「加载」刷新会话</span></label>
+      <div class="dir-row">
+        <input class="ctl" id="dirInput" value="D:\Code\my-project">
+        <button class="btn" id="loadBtn">加载</button>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <label class="flabel">目标会话<span class="hint">默认新建</span></label>
+          <select class="ctl" id="sessionSel" onchange="renderSummary()">
+            <option value="new" selected>＋ 新会话</option>
+            <option value="s1">🟢 主页改版联调 · 12-07</option>
+            <option value="s2">🟣 修复登录跳转 · 运行中</option>
+            <option value="s3">🟢 周报生成脚本 · 12-05</option>
+          </select>
+        </div>
+        <div>
+          <label class="flabel">模型<span class="hint">默认跟随配置</span></label>
+          <select class="ctl" id="modelSel" onchange="renderSummary()">
+            <option selected>默认（跟随 agent 配置）</option>
+            <option>kimi-for-coding</option>
+            <option>kimi-for-coding-highspeed</option>
+            <option>k3</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 卡片 3：说什么 & 发送 ========== -->
+    <section class="card">
+      <div class="card-head">
+        <span class="step-badge">3</span>
+        <h2>提示词与发送</h2>
+        <span class="head-note">所见即所发</span>
+      </div>
+
+      <label class="flabel" style="margin-top:0">提示词<span class="hint">{dir} = 分享目录，{files} = 文件名</span></label>
+      <textarea class="ctl" id="promptBox" oninput="renderPreview()">请查看 {dir} 下的这些文件：
+{files}
+
+帮我</textarea>
+
+      <div class="preview">
+        <div class="pv-title"><span class="live"></span>实时预览 · 最终发给 agent 的文本</div>
+        <pre id="previewPre"></pre>
+      </div>
+
+      <details class="advanced">
+        <summary>高级选项</summary>
+        <div class="adv-body">
+          <label><input type="checkbox" id="optTui" onchange="renderSummary()">
+            <span>发送后打开会话窗口<br>
+            <span class="sub-hint">弹出 Windows Terminal 直连该会话看执行（仅 OpenCode）</span></span></label>
+          <label><input type="checkbox" id="optApprove" onchange="renderSummary()">
+            <span>自动批准权限（仅新会话）<br>
+            <span class="sub-hint">agent 请求执行命令/改文件时不再等待人工批准</span></span></label>
+        </div>
+      </details>
+
+      <div class="send-summary" id="sendSummary"></div>
+
+      <div class="footer">
+        <button class="btn" title="不启动 agent，把最终文本复制到剪贴板">仅复制</button>
+        <div class="spacer"></div>
+        <button class="btn accent">发送</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- ================= 设计说明 ================= -->
+<div class="notes">
+  <h3>改动了什么（旧 → 新）</h3>
+  <ul>
+    <li><b>平铺 10 行 → 三张编号卡片</b>：①收到什么 ②发送目标 ③提示词与发送。视觉动线 = 操作动线，编号徽章强化顺序感。</li>
+    <li><b>「打开目录」从底栏移到卡片 1</b> 的分享元信息条里——它描述的是分享目录，不是发送动作。</li>
+    <li><b>RadioButton → 分段控件</b>：Kimi Code / OpenCode 切换更醒目，OpenCode 带 service 标记；切换时会话/模型/高级选项联动。</li>
+    <li><b>会话列表加状态点</b>：🟢 空闲 / 🟣 运行中（用 service 返回的 busy 毫秒时间戳判断），选中运行中会话时底部汇总行给出警告。</li>
+    <li><b>新增实时预览</b>：提示词标签右侧「预览」按钮弹出 Flyout 浮层，展示 {dir}/{files} 替换后的最终文本（替换部分主题色高亮），点别处自动消失——不撑高窗口。</li>
+    <li><b>新增发送汇总行</b>：发送按钮上方一行说清「发到哪、带什么、什么模式」。</li>
+    <li><b>「发送后打开会话」「自动批准」两个 CheckBox 平铺在固定底栏</b>（仅复制右侧、发送左侧），不搞折叠面板——展开收起会把发送按钮顶出窗口，固定底栏 + 卡片区滚动才是正解。</li>
+    <li><b>紧凑化</b>：会话/模型并排两列、文件清单收窄到 3 行内滚（行高 30）、全局间距压缩，整窗约 790px 高（原平铺版 ~915px）。</li>
+  </ul>
+
+  <h3>XAML 控件映射（施工参考）</h3>
+  <table>
+    <tr><th>设计稿元素</th><th>WinUI 3 对应</th></tr>
+    <tr><td>三张卡片</td><td><code>Border</code>（CardBackground/CardStroke ThemeResource）或 <code>muxc:Card</code>，间距 14</td></tr>
+    <tr><td>编号徽章</td><td><code>Ellipse</code> + <code>TextBlock</code>，Accent 浅底（AccentFillColorTertiaryBrush）</td></tr>
+    <tr><td>分段控件</td><td>手拼：<code>Border</code> 轨道 + 两个自定义模板 <code>RadioButton</code>（GroupName 互斥，Checked 态给胶囊底+描边）。⚠️ 稳定版没有 <code>Segmented</code>；<code>SelectorBar</code> 默认样式太素（纯文字+下划线）</td></tr>
+    <tr><td>文件清单行</td><td><code>CheckBox</code> + <code>FontIcon</code> + 两个 <code>TextBlock</code>，整行 PointerReleased 切换勾选</td></tr>
+    <tr><td>会话状态点</td><td>ComboBox ItemTemplate 内 <code>Ellipse</code>，busy/idle 绑 SolidColorBrush</td></tr>
+    <tr><td>实时预览</td><td><code>Button.Flyout</code>（Placement=Top）+ <code>TextBlock</code> Inlines；替换逻辑与 Send_Click 共用同一份 {dir}/{files} 规则</td></tr>
+    <tr><td>高级选项折叠</td><td>❌ 已废弃（展开会把发送按钮顶出窗口）。改为：汇总行+复选框+按钮组成<strong>固定底栏</strong>，卡片进 ScrollViewer，超高滚动</td></tr>
+    <tr><td>发送汇总行</td><td><code>InfoBar</code>（Severity=Informational，IsClosable=false）或简化 Border+TextBlock</td></tr>
+    <tr><td>主题</td><td>全部走 ThemeResource，无需手写深色/浅色分支；RequestedTheme 跟随系统</td></tr>
+  </table>
+
+  <h3>待确认 / 落地注意</h3>
+  <ul>
+    <li><code>muxc:Segmented</code> 不存在于 WinAppSDK 稳定版（1.8 stable 已验证编译失败），分段控件用内置 <code>SelectorBar</code> 实现。</li>
+    <li>实时预览的替换逻辑与 <code>MainWindow.xaml.cs</code> 里实际拼接发送文本的函数共用同一份，避免「预览和实发不一致」。</li>
+    <li>XAML 属性值以 <code>{</code> 开头会被当标记扩展解析（如 <code>Text="{dir}..."</code>），要用 <code>{}</code> 转义前缀。</li>
+    <li>WinUI 3 的 <code>Window</code> 没有 <code>Resources</code> 属性（不是 FrameworkElement），自定义 Style 挂 Root 容器的 <code>Grid.Resources</code>。</li>
+    <li>WinAppSDK 1.8.250906003 的 XamlCompiler.exe 有资源名 bug：报 XAML 错误时自爆成静默退出码 1（无错误文本，microsoft-ui-xaml#11183），升级 ≥1.8.260921001 才能看到真实错误。</li>
+    <li>卡片分层用自定义刷色（App.xaml ThemeDictionaries：BridgeCardFillBrush/BridgeCardBorderBrush/BridgeChipFillBrush）+ ThemeShadow 投影；窗口纯色底，不用 Mica（用户明确不要渐变晕染）。</li>
+    <li>窗口建议最小尺寸 600×700；调试预览完整界面可用 <code>--debug-payload &lt;目录&gt;</code> 参数直接启动（伪造分享，无需微信）。</li>
+  </ul>
+</div>
+
+<script>
+  /* ---------- 主题 ---------- */
+  const root = document.documentElement;
+  function setTheme(t, save=true) {
+    root.setAttribute('data-theme', t);
+    document.getElementById('win').setAttribute('data-theme', t);
+    document.getElementById('btnLight').classList.toggle('on', t==='light');
+    document.getElementById('btnDark').classList.toggle('on', t==='dark');
+  }
+  setTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+  /* ---------- 文件清单（mock 数据） ---------- */
+  const files = [
+    { name: 'IMG_20261208_102933.jpg', size: 3.1 },
+    { name: 'IMG_20261208_102941.jpg', size: 2.8 },
+    { name: 'IMG_20261208_102958.jpg', size: 2.9 },
+    { name: 'IMG_20261208_103015.jpg', size: 1.9 },
+    { name: '光缆挂牌台账.xlsx',        size: 1.7 },
+  ];
+  const fileList = document.getElementById('fileList');
+  files.forEach((f, i) => {
+    const row = document.createElement('label');
+    row.className = 'file-row';
+    row.innerHTML = `<input type="checkbox" checked data-i="${i}">
+      <span class="ficon">${f.name.endsWith('.xlsx') ? '📊' : '🖼️'}</span>
+      <span class="fname">${f.name}</span>
+      <span class="fsize">${f.size.toFixed(1)} MB</span>`;
+    row.querySelector('input').addEventListener('change', () => { renderCount(); renderPreview(); renderSummary(); });
+    fileList.appendChild(row);
+  });
+  function selectedFiles() {
+    return [...fileList.querySelectorAll('input')].filter(c => c.checked).map(c => files[+c.dataset.i]);
+  }
+  function setAllFiles(on) {
+    fileList.querySelectorAll('input').forEach(c => c.checked = on);
+    renderCount(); renderPreview(); renderSummary();
+  }
+  function renderCount() {
+    const sel = selectedFiles();
+    const total = sel.reduce((s, f) => s + f.size, 0);
+    document.getElementById('fileCount').textContent = `已选 ${sel.length} 个文件 · ${total.toFixed(1)} MB`;
+  }
+
+  /* ---------- Agent 分段 ---------- */
+  let agent = 'kimi';
+  function pickAgent(btn) {
+    document.querySelectorAll('#agentSeg button').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    agent = btn.dataset.agent;
+    renderSummary();
+  }
+
+  /* ---------- 实时预览 ---------- */
+  const DIR = 'C:\\Users\\you\\AgentShares\\20261208_103022';
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  function renderPreview() {
+    const sel = selectedFiles();
+    const filesText = sel.length
+      ? sel.map(f => f.name).join('、')
+      : '（未选择文件）';
+    let t = document.getElementById('promptBox').value;
+    t = esc(t)
+      .replace(/\{dir\}/g, `<span class="sub">${DIR}</span>`)
+      .replace(/\{files\}/g, `<span class="sub">${esc(filesText)}</span>`);
+    document.getElementById('previewPre').innerHTML = t;
+  }
+
+  /* ---------- 发送汇总行 ---------- */
+  function renderSummary() {
+    const sel = selectedFiles();
+    const sessionSel = document.getElementById('sessionSel');
+    const sessionTxt = sessionSel.value === 'new' ? '新会话'
+      : sessionSel.options[sessionSel.selectedIndex].textContent.split('·')[0].trim();
+    const busy = sessionSel.value === 's2';
+    const modelTxt = document.getElementById('modelSel').value.replace(/（.*）/, '');
+    const extras = [];
+    if (document.getElementById('optTui').checked) extras.push('发后弹会话窗');
+    if (document.getElementById('optApprove').checked) extras.push('自动批准');
+    const agentName = agent === 'kimi' ? 'Kimi Code' : 'OpenCode';
+    document.getElementById('sendSummary').innerHTML =
+      `发送到 <span class="chip">${agentName}</span>` +
+      `<span class="chip">${sessionTxt}</span>` +
+      `<span class="chip">${modelTxt}</span>` +
+      `· 含 <b>${sel.length}</b> 个文件` +
+      (extras.length ? ` · ${extras.join(' · ')}` : '') +
+      (busy ? ` · <span class="warn">⚠ 该会话正在运行中</span>` : '');
+  }
+
+  document.getElementById('dirInput').value = DIR;
+
+  renderCount(); renderPreview(); renderSummary();
+</script>
+</body>
+</html>

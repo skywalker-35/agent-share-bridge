@@ -1,0 +1,338 @@
+<Window
+    x:Class="AgentShareBridge.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="转发到 AI Agent">
+
+    <Grid x:Name="Root" Margin="16,0,16,10" RowSpacing="8">
+        <!-- WinUI 3 的 Window 没有 Resources 属性，样式挂 Root.Grid 上 -->
+        <Grid.Resources>
+        <!-- 分段控件（轨道 + 胶囊）：WinAppSDK 稳定版没有 Segmented，
+             SelectorBar 默认样式又太素，用 RadioButton 自定义模板手拼 -->
+        <Style x:Key="PillSegment" TargetType="RadioButton">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="0,5"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Pill" CornerRadius="5" Padding="{TemplateBinding Padding}"
+                                Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Pill.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Pill.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="CheckStates">
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="Pill.Background" Value="{ThemeResource BridgeCardFillBrush}"/>
+                                            <Setter Target="Pill.BorderBrush" Value="{ThemeResource BridgeCardBorderBrush}"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Unchecked"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 自定义标题栏行（ExtendsContentIntoTitleBar）：标题栏与内容同底同色 -->
+        <Grid x:Name="TitleBarRow" Margin="-16,0">
+            <TextBlock Text="转发到 AI Agent" FontSize="12" Margin="16,0,0,0"
+                       VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Grid>
+
+        <!-- 状态行：平时为空不占位，发送中 / 出错时显示 -->
+        <TextBlock x:Name="TitleText" Grid.Row="1" FontSize="13" TextWrapping="Wrap"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+
+        <!-- 三张卡片在滚动区内：内容增长（展开高级选项等）只滚卡片区，底栏固定可达 -->
+        <ScrollViewer x:Name="CardsScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+        <Grid x:Name="CardsGrid" RowSpacing="8" VerticalAlignment="Top">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+        <!-- ============ 卡片 1：收到的内容 ============ -->
+        <Grid Grid.Row="0">
+            <Border x:Name="Card1ShadowHost" CornerRadius="8"/>
+            <Border x:Name="Card1" Padding="12,8"
+                    Background="{ThemeResource BridgeCardFillBrush}"
+                    BorderBrush="{ThemeResource BridgeCardBorderBrush}"
+                    BorderThickness="1" CornerRadius="8">
+            <StackPanel>
+                <!-- 直接启动（无分享内容）时的用法说明 -->
+                <TextBlock x:Name="UsageText" TextWrapping="Wrap" Visibility="Collapsed"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" LineHeight="20"/>
+
+                <StackPanel x:Name="ShareContentPanel">
+                    <!-- 标题行：徽章 + 标题 + 已选计数 | 全选/全不选 -->
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="20" Height="20">
+                                <Ellipse Fill="{ThemeResource AccentFillColorTertiaryBrush}"/>
+                                <TextBlock Text="1" FontSize="12" FontWeight="Bold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock Text="收到的内容" FontSize="13.5" FontWeight="SemiBold"
+                                       Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="SelectionSummaryText" FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                            <Button x:Name="SelectAllButton" Content="全选" Padding="10,3" FontSize="12"
+                                    MinHeight="28" Click="SelectAllButton_Click"/>
+                            <Button x:Name="SelectNoneButton" Content="全不选" Padding="10,3" FontSize="12"
+                                    MinHeight="28" Click="SelectNoneButton_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 分享元信息条：中性灰底（不用主题色——大面积高饱和色块太吵） -->
+                    <Border Margin="0,6,0,6" Padding="10,5" CornerRadius="6"
+                            Background="{ThemeResource ControlFillColorDefaultBrush}">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="已存到" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="SummaryText" FontSize="12" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            </StackPanel>
+                            <Button x:Name="OpenDirButton" Content="打开目录" Padding="10,3" FontSize="12"
+                                    MinHeight="28" HorizontalAlignment="Right" Click="OpenDir_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="FileListPanel"/>
+                    </ScrollViewer>
+                </StackPanel>
+            </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ============ 卡片 2：发送目标 ============ -->
+        <Grid Grid.Row="1">
+            <Border x:Name="Card2ShadowHost" CornerRadius="8"/>
+            <Border x:Name="Card2" Padding="12,8"
+                    Background="{ThemeResource BridgeCardFillBrush}"
+                    BorderBrush="{ThemeResource BridgeCardBorderBrush}"
+                    BorderThickness="1" CornerRadius="8">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Grid Width="20" Height="20">
+                        <Ellipse Fill="{ThemeResource AccentFillColorTertiaryBrush}"/>
+                        <TextBlock Text="2" FontSize="12" FontWeight="Bold"
+                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Text="发送目标" FontSize="13.5" FontWeight="SemiBold"
+                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="选 agent、目录、会话与模型" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- 轨道式分段控件 -->
+                <Border Margin="0,6,0,0" Padding="3" CornerRadius="6"
+                        Background="{ThemeResource ControlFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1">
+                    <Grid ColumnSpacing="3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <RadioButton x:Name="AgentKimiItem" Content="Kimi Code"
+                                     GroupName="agent" Style="{StaticResource PillSegment}"/>
+                        <RadioButton x:Name="AgentOpenCodeItem" Grid.Column="1" Content="OpenCode"
+                                     GroupName="agent" Style="{StaticResource PillSegment}"/>
+                    </Grid>
+                </Border>
+
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="WorkDirBox" IsEditable="True" FontSize="12.5" MinHeight="32"
+                              Header="工作目录（手改后回车或点「加载」刷新会话）"
+                              HorizontalAlignment="Stretch"/>
+                    <Button x:Name="ApplyDirButton" Grid.Column="1" Content="加载" MinHeight="32"
+                            FontSize="12.5" Click="ApplyDir_Click" Margin="8,0,0,0" VerticalAlignment="Bottom"/>
+                </Grid>
+
+                <Grid Margin="0,2,0,0" ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="目标会话（默认新建，可搜索历史会话）" FontSize="12" Opacity="0.8" Margin="0,0,0,4"/>
+                        <DropDownButton x:Name="SessionPicker" MinHeight="32" FontSize="12.5"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                            <DropDownButton.Content>
+                                <TextBlock x:Name="SessionPickerText" Text="＋ 新会话" TextTrimming="CharacterEllipsis"/>
+                            </DropDownButton.Content>
+                            <DropDownButton.Flyout>
+                                <Flyout Opened="SessionFlyout_Opened">
+                                    <StackPanel Width="400" Spacing="6">
+                                        <TextBox x:Name="SessionSearchBox" PlaceholderText="搜索会话标题…"
+                                                 FontSize="12.5" TextChanged="SessionSearchBox_TextChanged"
+                                                 KeyDown="SessionSearchBox_KeyDown"/>
+                                        <ListView x:Name="SessionList" Height="340" FontSize="12.5"
+                                                  IsItemClickEnabled="True" SelectionMode="None"
+                                                  ItemClick="SessionList_ItemClick"/>
+                                    </StackPanel>
+                                </Flyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="模型（默认跟随 agent 配置，可搜索过滤）" FontSize="12" Opacity="0.8" Margin="0,0,0,4"/>
+                        <DropDownButton x:Name="ModelPicker" MinHeight="32" FontSize="12.5"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                            <DropDownButton.Content>
+                                <TextBlock x:Name="ModelPickerText" Text="（跟随默认模型）" TextTrimming="CharacterEllipsis"/>
+                            </DropDownButton.Content>
+                            <DropDownButton.Flyout>
+                                <Flyout Opened="ModelFlyout_Opened">
+                                    <StackPanel Width="400" Spacing="6">
+                                        <TextBox x:Name="ModelSearchBox" PlaceholderText="搜索模型…"
+                                                 FontSize="12.5" TextChanged="ModelSearchBox_TextChanged"
+                                                 KeyDown="ModelSearchBox_KeyDown"/>
+                                        <ListView x:Name="ModelList" Height="340" FontSize="12.5"
+                                                  IsItemClickEnabled="True" SelectionMode="None"
+                                                  ItemClick="ModelList_ItemClick"/>
+                                    </StackPanel>
+                                </Flyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ============ 卡片 3：提示词与发送 ============ -->
+        <Grid Grid.Row="2">
+            <Border x:Name="Card3ShadowHost" CornerRadius="8"/>
+            <Border x:Name="Card3" Padding="12,8"
+                    Background="{ThemeResource BridgeCardFillBrush}"
+                    BorderBrush="{ThemeResource BridgeCardBorderBrush}"
+                    BorderThickness="1" CornerRadius="8">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Grid Width="20" Height="20">
+                        <Ellipse Fill="{ThemeResource AccentFillColorTertiaryBrush}"/>
+                        <TextBlock Text="3" FontSize="12" FontWeight="Bold"
+                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Text="提示词与发送" FontSize="13.5" FontWeight="SemiBold"
+                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="所见即所发" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- 提示词标签行：标签 + 占位符说明 | 预览按钮（Flyout 浮层，不撑高窗口） -->
+                <Grid Margin="0,6,0,4">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="提示词" FontSize="12.5" FontWeight="SemiBold"/>
+                        <!-- {} 转义前缀：值以 { 开头会被 XAML 当标记扩展解析 -->
+                        <TextBlock Text="{}{dir} = 分享目录，{files} = 文件名" FontSize="12"
+                                   Margin="6,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                    </StackPanel>
+                    <Button Content="预览" FontSize="12" Padding="10,3" MinHeight="28"
+                            HorizontalAlignment="Right"
+                            ToolTipService.ToolTip="查看 {dir}/{files} 替换后的最终文本">
+                        <Button.Flyout>
+                            <Flyout Placement="Top">
+                                <Border MinWidth="420" MaxWidth="540" Padding="14,10">
+                                    <StackPanel>
+                                        <TextBlock Text="实时预览 · 最终发给 agent 的文本" FontSize="11"
+                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                                        <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto"
+                                                      Margin="0,6,0,0">
+                                            <TextBlock x:Name="PreviewText" FontSize="12" TextWrapping="Wrap"
+                                                       FontFamily="Consolas"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Border>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+
+                <TextBox x:Name="PromptBox" FontSize="13"
+                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="200"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+
+                <!-- chip 填充刷色的 ThemeResource 参照元素（代码里读它解析好的 Background） -->
+                <Border x:Name="ChipFillRef" Width="0" Height="0" Visibility="Collapsed"
+                        Background="{ThemeResource BridgeChipFillBrush}"/>
+            </StackPanel>
+            </Border>
+        </Grid>
+        </Grid>
+        </ScrollViewer>
+
+        <!-- ============ 固定底栏：汇总 + 操作按钮，永远可达 ============ -->
+        <StackPanel x:Name="FooterPanel" Grid.Row="3">
+            <Border Height="1" Margin="-16,0,-16,6" Opacity="0.5"
+                    Background="{ThemeResource ControlStrokeColorDefaultBrush}"/>
+            <Border Padding="10,6" CornerRadius="6"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel x:Name="SendSummaryPanel" Orientation="Horizontal" Spacing="6"/>
+            </Border>
+            <Grid Margin="0,6,0,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                    <Button x:Name="CopyOnlyButton" Content="仅复制" Click="CopyOnly_Click"
+                            MinHeight="30" FontSize="12.5"
+                            ToolTipService.ToolTip="不启动 Agent，把提示词（含路径）复制到剪贴板，粘贴到已运行的会话里"/>
+                    <CheckBox x:Name="OpenTuiCheck" Content="发送后打开会话窗口" FontSize="12"
+                              VerticalAlignment="Center"
+                              ToolTipService.ToolTip="发送成功后弹出 Windows Terminal，直接打开该会话看 agent 执行（opencode 专用）"/>
+                    <CheckBox x:Name="AutoApproveCheck" Content="自动批准权限" FontSize="12"
+                              VerticalAlignment="Center"
+                              ToolTipService.ToolTip="agent 请求执行命令/改文件时不再等待人工批准（仅新建会话生效）"/>
+                </StackPanel>
+                <Button x:Name="SendButton" Content="发送" Click="Send_Click"
+                        HorizontalAlignment="Right" Padding="26,6" MinHeight="30"
+                        Style="{StaticResource AccentButtonStyle}"/>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>
