@@ -11,6 +11,12 @@ Windows 分享桥：把自己注册成系统分享目标（Share Target），让
   <sub>主窗口：收到的内容 → 发送目标（agent / 目录 / 会话 / 模型）→ 提示词，三步确认后发送</sub>
 </p>
 
+<br>
+
+---
+
+<br>
+
 <p align="center">
   <img src="docs/screenshots/model-search.png" width="560" alt="模型搜索浮出层"><br>
   <sub>会话与模型选择器：顶部搜索框即时过滤，30+ 模型也能快速定位</sub>
