@@ -32,10 +32,20 @@ namespace AgentShareBridge
         public string BaseUrl { get; }
         internal string? Password { get; }
 
-        private OpenCodeApi(string baseUrl, string? password)
+        /// <summary>service.json 里的实例 id：每次 service start 都会换，
+        /// 用于判断模型缓存是否来自上一次（可能已死的）服务实例</summary>
+        public string? ServiceId { get; }
+
+        /// <summary>最近一次 EnsureRunningAsync 是否由本进程拉起了新 service。
+        /// 冷启动后配置策略（enabled/disabled_providers、默认模型）异步生效，
+        /// 此时段 /api/model 返回的是策略未应用的注册表原始视图，不能写缓存</summary>
+        public static bool SpawnedNewService { get; private set; }
+
+        private OpenCodeApi(string baseUrl, string? password, string? serviceId)
         {
             BaseUrl = baseUrl.TrimEnd('/');
             Password = string.IsNullOrEmpty(password) ? null : password;
+            ServiceId = serviceId;
         }
 
         // ---------- 发现与自动拉起 ----------
@@ -50,8 +60,9 @@ namespace AgentShareBridge
                 var root = doc.RootElement;
                 string? url = root.TryGetProperty("url", out var u) ? u.GetString() : null;
                 string? password = root.TryGetProperty("password", out var p) ? p.GetString() : null;
+                string? id = root.TryGetProperty("id", out var i) ? i.GetString() : null;
                 if (string.IsNullOrEmpty(url)) return null;
-                var api = new OpenCodeApi(url, password);
+                var api = new OpenCodeApi(url, password, id);
                 return await api.HealthCheckAsync() ? api : null;
             }
             catch { /* 注册文件坏了当不存在 */ return null; }
@@ -61,6 +72,7 @@ namespace AgentShareBridge
         /// 并轮询注册文件等就绪。service start 幂等：已在跑就复用，没在跑才 spawn。</summary>
         public static async Task<OpenCodeApi?> EnsureRunningAsync()
         {
+            SpawnedNewService = false;
             var existing = await TryDiscoverAsync();
             if (existing != null) return existing;
 
@@ -82,7 +94,11 @@ namespace AgentShareBridge
             {
                 await Task.Delay(500);
                 var api = await TryDiscoverAsync();
-                if (api != null) return api;
+                if (api != null)
+                {
+                    SpawnedNewService = true;
+                    return api;
+                }
             }
             return null;
         }

@@ -71,6 +71,9 @@ namespace AgentShareBridge
         {
             public string? DefaultAlias { get; set; }
             public List<CachedModel>? Models { get; set; }
+            /// <summary>写入缓存时的 service 实例 id；service 重启后 id 会变，
+            /// 不一致说明缓存来自旧实例，需要按冷启动路径重新收敛</summary>
+            public string? ServiceId { get; set; }
         }
 
         private sealed class CachedModel
@@ -673,7 +676,10 @@ namespace AgentShareBridge
 
         /// <summary>opencode 模型列表：先用磁盘缓存瞬时填充（cache-first），
         /// 后台再经 v2 service API 拉最新列表，比对有变化才更新下拉框并回写缓存。
-        /// service 没起来 / 拉取失败 / 返回空时不动缓存，缓存内容照常可用。</summary>
+        /// service 没起来 / 拉取失败 / 返回空时不动缓存，缓存内容照常可用。
+        /// 冷启动（本进程拉起或缓存来自旧实例）时走收敛轮询：opencode 的配置策略
+        /// （enabled/disabled_providers、默认模型）异步生效，就绪后立刻拉 /api/model
+        /// 会拿到策略未应用的注册表原始视图，必须等默认模型对齐配置且列表稳定才采信。</summary>
         private async void PopulateOpenCodeModels(string? lastModel)
         {
             int generation = ++_modelLoadGeneration;
@@ -703,8 +709,38 @@ namespace AgentShareBridge
                 List<OpenCodeApi.ModelBrief>? models = null;
                 if (api != null)
                 {
-                    defaultAlias = await api.DefaultModelAliasAsync();
-                    models = await api.ListModelsAsync();
+                    bool coldStart = OpenCodeApi.SpawnedNewService ||
+                        cache?.ServiceId != api.ServiceId;
+                    if (!coldStart)
+                    {
+                        defaultAlias = await api.DefaultModelAliasAsync();
+                        models = await api.ListModelsAsync();
+                    }
+                    else
+                    {
+                        // 收敛轮询：默认模型与配置一致且连续两次结果相同才算稳定，
+                        // 上限 12 次 × 4s（超时接受最新结果，好过拿不到）
+                        string? expectedDefault = ReadConfiguredDefaultModel();
+                        string? lastSig = null;
+                        for (int t = 0; t < 12; t++)
+                        {
+                            if (t > 0)
+                            {
+                                await Task.Delay(4000);
+                                if (generation != _modelLoadGeneration) return;
+                            }
+                            defaultAlias = await api.DefaultModelAliasAsync();
+                            models = await api.ListModelsAsync();
+                            if (generation != _modelLoadGeneration) return;
+                            if (models == null || models.Count == 0) continue;
+                            bool defaultReady =
+                                expectedDefault == null || defaultAlias == expectedDefault;
+                            string sig = defaultAlias + "\n" + string.Join("\n",
+                                models.Select(m => m.Alias + "\t" + m.Name).OrderBy(s => s));
+                            if (defaultReady && sig == lastSig) break; // 已收敛
+                            lastSig = sig;
+                        }
+                    }
                 }
                 if (generation != _modelLoadGeneration) return;
 
@@ -735,6 +771,7 @@ namespace AgentShareBridge
                 SaveModelCache(new ModelCache
                 {
                     DefaultAlias = defaultAlias,
+                    ServiceId = api!.ServiceId,
                     Models = models.Select(m => new CachedModel
                     {
                         ProviderId = m.ProviderId,
@@ -751,6 +788,27 @@ namespace AgentShareBridge
                     UpdateSendSummary();
                 }
             }
+        }
+
+        /// <summary>从 ~/.config/opencode/opencode.jsonc 读顶层 "model" 配置（正则解析，容忍注释）。
+        /// 读不到返回 null，此时冷启动收敛判定退化为仅要求列表稳定。</summary>
+        private static string? ReadConfiguredDefaultModel()
+        {
+            try
+            {
+                string path = Path.Combine(
+                    UserProfile, ".config", "opencode", "opencode.jsonc");
+                if (!File.Exists(path)) return null;
+                foreach (var raw in File.ReadLines(path))
+                {
+                    string line = raw.Trim();
+                    if (line.StartsWith("//")) continue;
+                    var m = Regex.Match(line, @"^""model""\s*:\s*""([^""]+)""");
+                    if (m.Success) return m.Groups[1].Value;
+                }
+            }
+            catch { /* 配置读不了就只靠列表稳定判定 */ }
+            return null;
         }
 
         private static List<ModelItem> ToModelItems(

@@ -8,7 +8,7 @@
   <Identity
     Name="AgentShareBridge"
     Publisher="CN=AgentShareBridge"
-    Version="1.0.18.0" />
+    Version="1.0.18.1" />
 
   <Properties>
     <DisplayName>转发到 AI Agent</DisplayName>
