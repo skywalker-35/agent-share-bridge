@@ -18,6 +18,17 @@ Windows 系统分享桥：将自己注册为 Windows 系统级分享目标（Sha
 ## 界面预览
 
 <p align="center">
+  <img src="docs/screenshots/demo.gif" width="680" alt="演示：微信转发到 AI Agent"><br>
+  <sub>完整流程：微信转发 → 其他应用「转发到 AI Agent」→ 自动解压确认提示词 → 直发 OpenCode service</sub>
+</p>
+
+<br>
+
+---
+
+<br>
+
+<p align="center">
   <img src="docs/screenshots/main-window.png" width="560" alt="主窗口"><br>
   <sub>主窗口：收到的内容 → 发送目标（agent / 目录 / 会话 / 模型）→ 提示词，三步确认后发送</sub>
 </p>

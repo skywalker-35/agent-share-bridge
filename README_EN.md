@@ -21,6 +21,17 @@ so you can hand chat history and files to **OpenCode (v2)**, **Kimi Code**, or a
 ## Screenshots
 
 <p align="center">
+  <img src="docs/screenshots/demo.gif" width="680" alt="Demo: Forward from WeChat PC to AI Agent"><br>
+  <sub>End-to-end flow: WeChat Forward → "Forward to AI Agent" → auto-extract &amp; confirm prompt → send directly to OpenCode service</sub>
+</p>
+
+<br>
+
+---
+
+<br>
+
+<p align="center">
   <img src="docs/screenshots/main-window.png" width="560" alt="Main window"><br>
   <sub>Main window: received content → target (agent / directory / session / model) → prompt. Three steps and send.</sub>
 </p>
