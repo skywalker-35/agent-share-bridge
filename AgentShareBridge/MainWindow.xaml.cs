@@ -248,6 +248,7 @@ namespace AgentShareBridge
             foreach (var d in config?.RecentDirs ?? new List<string>())
                 if (d != initialDir && Directory.Exists(d))
                     WorkDirBox.Items.Add(d);
+            WorkDirBox.SelectedIndex = 0;
             WorkDirBox.Text = initialDir;
             bool lastIsOpencode = config?.LastAgent == "opencode";
             AgentOpenCodeItem.IsChecked = lastIsOpencode;
@@ -971,11 +972,12 @@ namespace AgentShareBridge
                 inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = template[pos..] });
         }
 
-        /// <summary>从主题字典取主题色画刷（代码里创建的 Run 没法走 ThemeResource 标记扩展）。
-        /// WinUI 3 的主题字典不一定暴露在 Application.Current.Resources.ThemeDictionaries 上，
-        /// 取不到就用 Fluent 标准主题色兜底。</summary>
+        /// <summary>从 XAML 参照元素优先取已解析的系统主题色画刷（与编号徽章、复选框保持一致）；
+        /// 取不到再走 ThemeDictionaries 和 Fluent 标准色兜底。</summary>
         private Microsoft.UI.Xaml.Media.Brush ResolveAccentBrush()
         {
+            if (AccentTextRef?.Foreground is Microsoft.UI.Xaml.Media.Brush refBrush)
+                return refBrush;
             bool dark = Root.ActualTheme == Microsoft.UI.Xaml.ElementTheme.Dark;
             var dicts = Application.Current.Resources.ThemeDictionaries;
             if (dicts.TryGetValue(dark ? "Dark" : "Default", out var dictObj) &&

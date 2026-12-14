@@ -314,9 +314,11 @@
                          AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="200"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"/>
 
-                <!-- chip 填充刷色的 ThemeResource 参照元素（代码里读它解析好的 Background） -->
+                <!-- 参照元素：通过 XAML ThemeResource 解析画刷，避免代码里兜底色与系统主题色不一致 -->
                 <Border x:Name="ChipFillRef" Width="0" Height="0" Visibility="Collapsed"
                         Background="{ThemeResource BridgeChipFillBrush}"/>
+                <TextBlock x:Name="AccentTextRef" Width="0" Height="0" Visibility="Collapsed"
+                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
             </StackPanel>
             </Border>
         </Grid>

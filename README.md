@@ -1,5 +1,7 @@
 # AgentShareBridge（转发到 AI Agent）
 
+[![Release](https://img.shields.io/github/v/release/skywalker-35/agent-share-bridge)](https://github.com/skywalker-35/agent-share-bridge/releases/latest)
+[![Build](https://github.com/skywalker-35/agent-share-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/skywalker-35/agent-share-bridge/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2B-0078D4)
 ![WinUI 3](https://img.shields.io/badge/WinUI%203-MSIX-512BD4)
@@ -7,9 +9,11 @@
 
 **中文** | [English](README_EN.md)
 
-Windows 分享桥：把自己注册成系统分享目标（Share Target），让微信电脑版
-「多选聊天记录 → 转发 → 转发到其他应用」的列表里出现本应用，
-一键把聊天记录交给 **Kimi Code** 或 **OpenCode** 处理。
+Windows 系统分享桥：将自己注册为 Windows 系统级分享目标（Share Target），让微信 PC 4.0
+「多选聊天记录 → 转发 → 转发到其他应用」以及资源管理器「右键文件 → 分享」的列表里出现本应用，
+一键把聊天记录与附件交给 **OpenCode（v2）**、**Kimi Code**，或通过「仅复制」交给 **Claude Code / Codex / Cursor 等任意 AI Agent** 处理。
+
+> **安全边界**：完全走 Windows 系统标准 `windows.shareTarget` 契约——**不 Hook 微信进程、不读微信数据库、不联网上传**，原理与系统自带转发一致，零封号风险，所有文件全程留在本地。
 
 ## 界面预览
 
@@ -29,6 +33,10 @@ Windows 分享桥：把自己注册成系统分享目标（Share Target），让
   <sub>会话与模型选择器：顶部搜索框即时过滤，30+ 模型也能快速定位</sub>
 </p>
 
+## 为什么做这个
+
+日常工作里大量任务、文件、现场照片都从微信群进来，想让本地终端里的 AI Agent（OpenCode / Kimi Code 等）接着处理，过去只能手动「另存为 → 建文件夹 → 拖进终端 → 敲路径和提示词」。微信 PC 4.0 原生接入了 Windows Share Target，但 CLI 工具本身没法注册系统分享目标——于是写了这个轻量的 WinUI 3 MSIX 桥接小窗，把「转发」到「Agent 开干」压缩成一次点击。
+
 ## 原理
 
 - 微信 PC 版 4.0 的「转发到其他应用」走 Windows 系统级 Share Target 契约，
@@ -45,6 +53,8 @@ Windows 分享桥：把自己注册成系统分享目标（Share Target），让
   弹出小窗确认工作目录与提示词、选 Agent，点「发送」。
 
 ### OpenCode 通道（v2 service API 直发）
+
+> 需要 **OpenCode v2**（带常驻后台 `opencode service` 的版本）；如果你在使用 v1 或其他 Agent，可先使用窗口左下角的「仅复制」按钮。
 
 opencode v2 的默认形态是常驻后台服务（`opencode service`），TUI/CLI 都默认
 连它。本应用走 API 直发，不再拉终端跑 CLI：
@@ -69,6 +79,10 @@ kimi 没有 service API，保持 CLI 两段式：先 `kimi -p <prompt> -S <id>` 
 `KIMI_CODE_HOME` 下 `sessions/wd_*/session_*/state.json`（毫秒级），
 模型列表解析 `config.toml`。
 
+### 其他 Agent（Claude Code / Codex / Cursor 等）
+
+点窗口左下角「**仅复制**」，本应用会自动完成解压、过滤冗余索引并把渲染好的提示词（含本地路径与勾选文件清单）写入剪贴板，直接粘贴进任意正在运行的 AI Agent 会话即可。欢迎到 [Discussions](https://github.com/skywalker-35/agent-share-bridge/discussions) 投票你想优先原生接入的 Agent。
+
 ## 下载安装（免构建）
 
 从 [Releases](https://github.com/skywalker-35/agent-share-bridge/releases/latest)
@@ -81,6 +95,10 @@ Add-AppxPackage .\AgentShareBridge_<版本>_x64.msix
 ```
 
 之后升级新版本直接装 msix 即可（同一证书签名，无需重复导入）。
+
+> **为什么需要导入 `.cer`？安全吗？**
+> - Windows 要求所有 MSIX 包具备可信任签名。导入到 `LocalMachine\TrustedPeople` **仅**用于验证对应 MSIX 安装包的代码签名，**不会**进入「受信任的根证书颁发机构（Root）」，不影响浏览器 HTTPS 或系统网络证书链。
+> - 仓库启用了 [GitHub Actions CI](https://github.com/skywalker-35/agent-share-bridge/actions/workflows/build.yml) 公开构建验证，每个 Release 均附 `SHA256SUMS.txt`。如果你不希望信任第三方自签名证书，可直接按下一节用源码在本机生成属于你自己的证书并编译安装（约 1 分钟）。
 
 ## 构建与安装
 
@@ -104,11 +122,11 @@ pwsh -ExecutionPolicy Bypass -File scripts\build-and-install.ps1
 - 可选参数：`-SkipInstall`（只构建不安装）、`-PfxPassword <口令>`（固定
   pfx 口令）、`-NugetPackages <目录>`（自定义 NuGet 缓存目录）。
 - 没有管理员权限时可试 `scripts\sign-and-install-user.ps1`（证书放
-  `CurrentUser\TrustedPeople` 的用户态方案）。
+  `CurrentUser\TrustedPeople` 的用户态试验方案；部分 Windows 默认策略下可能仍需管理员权限）。
 
 ## 使用
 
-1. 微信电脑版多选聊天记录 → 转发 → 转发到其他应用 → 「转发到 AI Agent」
+1. 微信电脑版多选聊天记录 → 转发 → 转发到其他应用 → 「转发到 AI Agent」（也可在资源管理器右键任意文件 → 分享）
 2. 文件列表显示大小，支持全选/全不选，并汇总已选数量与总大小。
    有真实聊天文字时使用聊天总结提示词，纯附件时自动切换附件提示词。
 3. 弹出窗口里可改「工作目录」（默认分享目录，可填项目路径，会记住上次选择）、

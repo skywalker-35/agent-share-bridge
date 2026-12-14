@@ -1,5 +1,7 @@
 # AgentShareBridge
 
+[![Release](https://img.shields.io/github/v/release/skywalker-35/agent-share-bridge)](https://github.com/skywalker-35/agent-share-bridge/releases/latest)
+[![Build](https://github.com/skywalker-35/agent-share-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/skywalker-35/agent-share-bridge/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2B-0078D4)
 ![WinUI 3](https://img.shields.io/badge/WinUI%203-MSIX-512BD4)
@@ -7,10 +9,14 @@
 
 [中文](README.md) | **English**
 
-A Windows Share Target bridge that puts itself into WeChat PC's
-"Forward → Forward to other apps" list, so you can hand chat history and
-files to **Kimi Code** or **OpenCode** in one click — no database reading,
-no WeChat injection, everything stays local.
+A Windows Share Target bridge that puts itself into WeChat PC 4.0's
+"Forward → Forward to other apps" list (and Windows Explorer's right-click "Share" menu),
+so you can hand chat history and files to **OpenCode (v2)**, **Kimi Code**, or any other AI agent
+(Claude Code / Codex / Cursor via "Copy only") in one click.
+
+> **Privacy & Safety**: Uses the standard Windows `windows.shareTarget` contract only — **no WeChat process injection, no database reading, no network upload**. Everything stays local, with zero account-ban risk.
+>
+> **Note**: The desktop UI is currently in Chinese (PRs for English/i18n are welcome). The OpenCode channel targets **OpenCode v2** (`opencode service`).
 
 ## Screenshots
 
@@ -29,6 +35,10 @@ no WeChat injection, everything stays local.
   <img src="docs/screenshots/model-search.png" width="560" alt="Model search flyout"><br>
   <sub>Session &amp; model picker: instant search filter, fast even with 30+ models</sub>
 </p>
+
+## Why this exists
+
+In daily work, tasks, spreadsheets, and photos constantly arrive through WeChat. Handing them to a local CLI agent used to mean saving files manually, creating a folder, copying paths, and rewriting the same prompt. WeChat PC 4.0 adopted the standard Windows Share Target contract, which CLI tools cannot register directly — so this lightweight WinUI 3 MSIX bridge turns "Forward" into a one-click dispatch to your local AI agent.
 
 ## How it works
 
@@ -50,6 +60,8 @@ no WeChat injection, everything stays local.
   directory, prompt, and agent before sending.
 
 ### OpenCode channel (v2 service API)
+
+> Requires **OpenCode v2** (resident `opencode service`). For OpenCode v1 or other agents, use the "Copy only" button at the bottom left.
 
 OpenCode v2 runs as a resident background service that both the TUI and CLI
 connect to. This app talks to the HTTP API directly instead of spawning a
@@ -80,6 +92,10 @@ re-attach to the same session interactively. The session list is read
 directly from `sessions/wd_*/session_*/state.json` under `KIMI_CODE_HOME`
 (millisecond-fast), and the model list is parsed from `config.toml`.
 
+### Other Agents (Claude Code / Codex / Cursor, etc.)
+
+Click **"Copy only"** (`仅复制`) to extract files, strip redundant WeChat indexes, and copy the rendered prompt (including local directory and relative file list) straight to your clipboard — ready to paste into any running AI agent. Vote for the next native integration in [Discussions](https://github.com/skywalker-35/agent-share-bridge/discussions).
+
 ## Download & install (no build)
 
 Grab the latest `.msix` and `.cer` from
@@ -93,6 +109,10 @@ Add-AppxPackage .\AgentShareBridge_<version>_x64.msix
 ```
 
 Later upgrades only need the new msix — same certificate, no re-import.
+
+> **Why import `.cer`? Is it safe?**
+> - Windows requires all MSIX packages to carry a trusted signature. Importing into `LocalMachine\TrustedPeople` **only** trusts package signing for this MSIX — it does **not** add a Root CA and does not affect browser HTTPS/TLS trust.
+> - Source builds are continuously verified in [GitHub Actions](https://github.com/skywalker-35/agent-share-bridge/actions/workflows/build.yml), and each Release includes `SHA256SUMS.txt`. If you prefer not to trust a third-party self-signed cert, build and sign locally with your own certificate in ~1 minute using the script below.
 
 ## Build & install
 
@@ -119,12 +139,12 @@ Notes:
 - Optional flags: `-SkipInstall` (build only), `-PfxPassword <pwd>` (fixed
   pfx password), `-NugetPackages <dir>` (custom NuGet cache).
 - No admin rights? Try `scripts\sign-and-install-user.ps1`, which uses
-  `CurrentUser\TrustedPeople` instead.
+  `CurrentUser\TrustedPeople` (experimental; default Windows policy on some machines may still require admin rights).
 
 ## Usage
 
 1. In WeChat PC: multi-select chat messages → Forward → Forward to other
-   apps → "转发到 AI Agent"
+   apps → "转发到 AI Agent" (or right-click any file in Explorer → Share)
 2. The file list shows sizes, supports select-all/none, and summarizes
    count + total size. Chat-text shares get a summarization prompt;
    attachment-only shares switch to a file-processing prompt automatically.

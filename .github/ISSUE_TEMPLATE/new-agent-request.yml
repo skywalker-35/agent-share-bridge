@@ -1,0 +1,20 @@
+name: 新 Agent 接入 / 功能建议
+description: 建议原生支持其他 AI CLI/Agent（如 Claude Code、Codex、Cursor）或新功能
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: 目标 Agent / 功能名称
+      placeholder: "例如：Claude Code CLI / 自定义 CLI 命令模板 / 英文界面 i18n"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: 使用场景与期望方式
+      description: 你希望如何触发它？（本地 HTTP API / CLI 启动命令 / 读取会话目录等）
+    validations:
+      required: true

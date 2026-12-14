@@ -1,0 +1,34 @@
+name: 微信分享异常 / 兼容问题
+description: 微信转发后内容缺失、占位文本、解压异常或弹窗报错
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请**删除个人隐私信息**（用户名、真实聊天内容、群名等）。
+        每次分享都会在 `%USERPROFILE%\AgentShares\<时间戳>\meta.json` 生成诊断记录，贴出脱敏后的 `meta.json` 能极大加快定位。
+
+  - type: input
+    id: versions
+    attributes:
+      label: 环境版本
+      description: Windows 版本、微信 PC 版本、AgentShareBridge 版本
+      placeholder: "例如：Windows 11 24H2 / 微信 PC 4.0.x / AgentShareBridge v1.0.18.2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 现象与复现步骤
+      description: 选了哪些类型的消息（文字/图片/文件/合并转发）？出现了什么现象或报错？
+    validations:
+      required: true
+
+  - type: textarea
+    id: meta
+    attributes:
+      label: 脱敏后的 meta.json（可选但强烈建议）
+      description: 请将 landedFiles 中的本机用户名和隐私文件名脱敏后再粘贴
+      render: json

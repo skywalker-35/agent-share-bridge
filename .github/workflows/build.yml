@@ -1,0 +1,63 @@
+name: Build MSIX
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish unsigned MSIX (win-x64)
+        shell: pwsh
+        run: |
+          $pkgDir = Join-Path $env:GITHUB_WORKSPACE "build\AppxPackages\"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+          dotnet publish AgentShareBridge/AgentShareBridge.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:Platform=x64 `
+            -p:AppxPackageDir="$pkgDir" `
+            -p:UapAppxPackageBuildMode=Sideloading `
+            -p:GenerateAppxPackageOnBuild=true `
+            -p:AppxPackageSigningEnabled=false
+
+      - name: Verify artifact & generate SHA256
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem -Path "$env:GITHUB_WORKSPACE\build\AppxPackages" -Filter *.msix -Recurse |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $msix) { throw "MSIX package not found after publish." }
+          $hash = (Get-FileHash -Path $msix.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "dist"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          Copy-Item -Path $msix.FullName -Destination $outDir
+          "$hash  $($msix.Name)" | Out-File -FilePath (Join-Path $outDir "SHA256SUMS.txt") -Encoding ascii
+          Write-Host "Built: $($msix.Name) ($([Math]::Round($msix.Length / 1MB, 2)) MB)"
+          Write-Host "SHA256: $hash"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgentShareBridge-unsigned-x64
+          path: dist/*
+          retention-days: 14

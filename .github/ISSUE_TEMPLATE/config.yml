@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Discussions（使用交流 / 新 Agent 投票 / 公告）
+    url: https://github.com/skywalker-35/agent-share-bridge/discussions
+    about: 提问、交流使用技巧，或投票决定下一个原生接入的 AI Agent
