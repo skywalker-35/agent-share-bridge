@@ -53,9 +53,14 @@ namespace AgentShareBridge
             {
                 try
                 {
+                    // 写到用户目录而非 Temp（MSIX 打包进程的 AppData/Temp 可能被虚拟化）
+                    string dir = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                        "AgentShares");
+                    Directory.CreateDirectory(dir);
                     File.WriteAllText(
-                        Path.Combine(Path.GetTempPath(), "agentsharebridge_crash.log"),
-                        $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{e.Exception}",
+                        Path.Combine(dir, "crash.log"),
+                        $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{e.Exception}\n",
                         new UTF8Encoding(false));
                 }
                 catch { }
@@ -70,37 +75,48 @@ namespace AgentShareBridge
                 activatedArgs.Data is ShareTargetActivatedEventArgs shareArgs)
             {
                 var op = shareArgs.ShareOperation;
+                bool reported = false;
                 try
                 {
                     var payload = await CollectPayloadAsync(op.Data);
-                    // 数据已取完，通知分享源完成
-                    op.ReportCompleted();
+                    // 先创建并激活主窗口，再调 ReportCompleted()：
+                    // 若在窗口建立前通知完成，冷启动构造 MainWindow 超过 ~500ms 时
+                    // Windows Share Host 会判定无活动窗口并直接回收 AppX 容器（静默闪退）。
                     _window = new MainWindow(payload);
+                    _window.Activate();
+                    op.ReportCompleted();
+                    reported = true;
                     // 顺带清理过期分享目录（后台跑，不挡窗口）
                     _ = Task.Run(CleanupOldShares);
                 }
                 catch (Exception ex)
                 {
-                    op.ReportError(ex.Message);
-                    _window = new MainWindow(SharePayload.Failed(ex.Message));
+                    if (!reported)
+                    {
+                        try { op.ReportError(ex.Message); } catch { }
+                    }
+                    if (_window == null)
+                    {
+                        _window = new MainWindow(SharePayload.Failed(ex.Message));
+                        _window.Activate();
+                    }
                 }
+                return;
+            }
+
+            // 调试入口：--debug-payload <目录> 伪造一次分享，不开微信也能预览完整界面
+            var cmd = Environment.GetCommandLineArgs();
+            int idx = Array.IndexOf(cmd, "--debug-payload");
+            if (idx >= 0 && idx + 1 < cmd.Length && Directory.Exists(cmd[idx + 1]))
+            {
+                string dir = Path.GetFullPath(cmd[idx + 1]);
+                _window = new MainWindow(new SharePayload(dir,
+                    Directory.GetFiles(dir, "*", SearchOption.AllDirectories).ToList(), null));
             }
             else
             {
-                // 调试入口：--debug-payload <目录> 伪造一次分享，不开微信也能预览完整界面
-                var cmd = Environment.GetCommandLineArgs();
-                int idx = Array.IndexOf(cmd, "--debug-payload");
-                if (idx >= 0 && idx + 1 < cmd.Length && Directory.Exists(cmd[idx + 1]))
-                {
-                    string dir = Path.GetFullPath(cmd[idx + 1]);
-                    _window = new MainWindow(new SharePayload(dir,
-                        Directory.GetFiles(dir, "*", SearchOption.AllDirectories).ToList(), null));
-                }
-                else
-                {
-                    // 直接从开始菜单点开：显示说明页
-                    _window = new MainWindow(null);
-                }
+                // 直接从开始菜单点开：显示说明页
+                _window = new MainWindow(null);
             }
             _window.Activate();
         }
