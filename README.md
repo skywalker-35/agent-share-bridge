@@ -62,6 +62,8 @@ Windows 系统分享桥：将自己注册为 Windows 系统级分享目标（Sha
   MSIX 打包进程的 AppData 写入会被虚拟化到 Packages 私有目录，
   非打包的 agent CLI 进程看不到），
   弹出小窗确认工作目录与提示词、选 Agent，点「发送」。
+- 分享激活进程只负责落盘，收尾即退出；确认窗口由独立的桌面进程显示，
+  不受 Share Host 生命周期约束（避免被系统回收导致窗口一闪就消失）。
 
 ### OpenCode 通道（v2 service API 直发）
 
@@ -149,6 +151,9 @@ pwsh -ExecutionPolicy Bypass -File scripts\build-and-install.ps1
 5. 点「发送」：opencode 直发 service（agent 立即开跑，开着的 TUI 能实时看到；
    勾了弹窗选项则自动打开该会话）；kimi 拉终端出第一轮回答后进交互模式。
    实际发送内容同时留存为 `prompt.txt`。
+6. 发送期间「发送」按钮下方显示进度（转圈 + 连接 service → 创建会话 → 投递任务），
+   超过 2 秒未完成时补充原因说明；「工作目录不存在」「请至少勾选一个文件」
+   这类校验提示也显示在那里。发送成功后显示「已发送 ✓」并自动关闭窗口。
 
 选择记录保存在 `%USERPROFILE%\.agent-share-bridge.json`
 （含 `LastOpenTui`/`LastAutoApprove`）。

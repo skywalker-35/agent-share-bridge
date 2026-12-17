@@ -46,6 +46,9 @@ namespace AgentShareBridge
 
         private readonly SharePayload? _payload;
 
+        /// <summary>窗口已关闭：延迟执行的 ResizeToFit 不能再访问 AppWindow</summary>
+        private bool _closed;
+
         internal bool KeepInitialTopmost { get; set; } = true;
 
         /// <summary>文件列表的复选框（Tag = 完整路径）</summary>
@@ -156,6 +159,8 @@ namespace AgentShareBridge
             }
             Root.Loaded += Root_Loaded;
             Activated += MainWindow_Activated;
+            // Root_Loaded 里有延迟调用的 ResizeToFit，窗口可能在延迟期间已关闭
+            Closed += (s, e) => _closed = true;
 
             var config = LoadConfig();
             _config = config;
@@ -319,7 +324,8 @@ namespace AgentShareBridge
 
         private void ResizeToFit()
         {
-            if (Root.XamlRoot == null) return;
+            // 窗口已关闭时 AppWindow 为 null：Root_Loaded 的延迟调用可能晚于关窗
+            if (_closed || Root.XamlRoot == null) return;
             double scale = Root.XamlRoot.RasterizationScale;
             var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
             double maxDip = area.WorkArea.Height / scale * 0.92;
@@ -1149,7 +1155,7 @@ namespace AgentShareBridge
 
             if (!Directory.Exists(workDir))
             {
-                TitleText.Text = $"工作目录不存在：{workDir}";
+                ShowSendNotice($"工作目录不存在：{workDir}");
                 return;
             }
 
@@ -1160,7 +1166,7 @@ namespace AgentShareBridge
             var selected = SelectedFiles;
             if (selected.Count == 0)
             {
-                TitleText.Text = "请至少勾选一个文件";
+                ShowSendNotice("请至少勾选一个文件");
                 return;
             }
 
@@ -1201,7 +1207,8 @@ namespace AgentShareBridge
                 // opencode 走 v2 service API：发现的地址就是 TUI 连的服务，
                 // prompt 发过去直接进入该会话，用户开着的 TUI 能立即看到
                 SendButton.IsEnabled = false;
-                TitleText.Text = "正在发送到 opencode service…";
+                // 进度显示：转圈 + 分步状态。service 受理前窗口会静默停留数秒，没有动效看着像卡死
+                BeginSendProgress("连接 opencode service…");
                 var api = await OpenCodeApi.EnsureRunningAsync()
                     ?? throw new Exception(
                         "无法连接 opencode service（已尝试自动启动）。可先手动运行 opencode service start 再重试");
@@ -1210,6 +1217,7 @@ namespace AgentShareBridge
                 if (sessionId == null)
                 {
                     // 新会话：标题/工作目录/模型/权限一次带齐
+                    UpdateSendProgress("创建会话…");
                     sessionId = await api.CreateSessionAsync(
                         $"微信转发 {DateTime.Now:MM-dd HH:mm}", workDir, modelAlias, autoApprove);
                     if (sessionId == null) throw new Exception("创建会话失败");
@@ -1217,9 +1225,11 @@ namespace AgentShareBridge
                 else if (modelAlias != null)
                 {
                     // 已有会话：尝试切到所选模型，失败就用会话原模型继续（不阻塞发送）
+                    UpdateSendProgress("切换模型…");
                     await api.SwitchModelAsync(sessionId, modelAlias);
                 }
 
+                UpdateSendProgress("正在投递任务…");
                 if (!await api.PromptAsync(sessionId, prompt))
                     throw new Exception("发送失败（service 拒绝了 prompt）");
 
@@ -1229,7 +1239,8 @@ namespace AgentShareBridge
                 if (OpenTuiCheck.IsChecked == true)
                     LaunchTui(api, sessionId, workDir);
 
-                TitleText.Text = OpenTuiCheck.IsChecked == true
+                EndSendProgress();
+                SendProgressText.Text = OpenTuiCheck.IsChecked == true
                     ? "已发送 ✓ 会话窗口已打开"
                     : "已发送 ✓ 已发到 opencode service，agent 正在处理；随时可用 opencode 打开该会话接力";
                 await Task.Delay(1500);
@@ -1237,9 +1248,66 @@ namespace AgentShareBridge
             }
             catch (Exception ex)
             {
-                TitleText.Text = "发送失败：" + ex.Message;
+                EndSendProgress();
+                SendProgressText.Text = "发送失败：" + ex.Message;
                 SendButton.IsEnabled = true;
             }
+        }
+
+        // ---------- 发送进度显示（发送按钮下方的进度行）----------
+
+        /// <summary>当前步骤文字；超过 2 秒未发送完成时在后面补一句慢因说明</summary>
+        private string _sendStatus = "";
+        private bool _sendSlowHint;
+        private DispatcherTimer? _sendSlowTimer;
+
+        /// <summary>进入发送中状态：展开进度行（转圈 + 分步状态），窗口同步增高不挤压卡片区</summary>
+        private void BeginSendProgress(string status)
+        {
+            ShowSendNotice("");
+            SendProgress.IsActive = true;
+            _sendSlowHint = false;
+            _sendSlowTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _sendSlowTimer.Tick -= OnSendSlowTick;
+            _sendSlowTimer.Tick += OnSendSlowTick;
+            _sendSlowTimer.Start();
+            UpdateSendProgress(status);
+        }
+
+        /// <summary>在进度行（发送按钮下方）显示一条不带转圈的提示：表单校验未通过时用；
+        /// 首次展开时让窗口同步增高，之后只换文字</summary>
+        private void ShowSendNotice(string text)
+        {
+            if (SendProgressPanel.Visibility == Visibility.Collapsed)
+            {
+                SendProgressPanel.Visibility = Visibility.Visible;
+                ResizeToFit();
+            }
+            SendProgressText.Text = text;
+        }
+
+        private void UpdateSendProgress(string status)
+        {
+            _sendStatus = status;
+            SendProgressText.Text = _sendSlowHint
+                ? status + "（opencode 正在初始化会话、加载插件与 MCP，请稍候）"
+                : status;
+        }
+
+        /// <summary>超过 2 秒仍在发送：补一句慢因说明，让等待看起来有原因</summary>
+        private void OnSendSlowTick(object? sender, object e)
+        {
+            _sendSlowTimer?.Stop();
+            _sendSlowHint = true;
+            UpdateSendProgress(_sendStatus);
+        }
+
+        /// <summary>结束发送中状态（成功或失败）：停转圈与计时；转圈保留占位，结果文字不跳位</summary>
+        private void EndSendProgress()
+        {
+            _sendSlowTimer?.Stop();
+            _sendSlowHint = false;
+            SendProgress.IsActive = false;
         }
 
         /// <summary>记住这次的选择（目录进最近列表，最多 10 个）。

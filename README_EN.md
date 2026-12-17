@@ -69,6 +69,9 @@ In daily work, tasks, spreadsheets, and photos constantly arrive through WeChat.
   virtualized into a private Packages directory that unpackaged agent CLI
   processes cannot see). A small window pops up to confirm the working
   directory, prompt, and agent before sending.
+- The share-activation process only writes files and exits right away; the
+  confirmation window runs in a separate desktop process, outside the Share
+  Host's lifecycle (so it can't be reaped while it is still on screen).
 
 ### OpenCode channel (v2 service API)
 
@@ -172,6 +175,11 @@ Notes:
    immediately; any open TUI shows it live); Kimi Code opens a terminal
    with the first answer, then drops into interactive mode. The exact
    payload is also saved as `prompt.txt`.
+6. While sending, a progress line below the Send button shows a spinner and
+   the current step (connect service → create session → deliver task), with
+   a reason hint if it takes longer than 2 seconds; validation messages
+   ("working directory does not exist", "select at least one file") appear
+   there too. On success it shows "已发送 ✓" and the window closes itself.
 
 Your choices persist in `%USERPROFILE%\.agent-share-bridge.json`.
 

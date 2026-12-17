@@ -349,6 +349,17 @@
                         HorizontalAlignment="Right" Padding="26,6" MinHeight="30"
                         Style="{StaticResource AccentButtonStyle}"/>
             </Grid>
+            <!-- 发送进度行：发送按钮正下方（点击后视线停留处）。发送期间显示"转圈 + 分步状态"，
+                 结束后保留结果文字；默认折叠不占位，展开时由 ResizeToFit 同步增高窗口 -->
+            <Grid x:Name="SendProgressPanel" Margin="0,6,0,0" MinHeight="24" Visibility="Collapsed">
+                <TextBlock x:Name="SendProgressText" FontSize="12.5"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,34,0"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <ProgressRing x:Name="SendProgress" Width="24" Height="24"
+                              HorizontalAlignment="Right" VerticalAlignment="Center"
+                              IsActive="False"/>
+            </Grid>
         </StackPanel>
     </Grid>
 </Window>

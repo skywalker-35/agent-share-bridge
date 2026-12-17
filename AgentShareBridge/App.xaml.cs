@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -67,6 +68,27 @@ namespace AgentShareBridge
             };
         }
 
+        /// <summary>用同一个 exe 另起一个**普通桌面进程**（不是 ShareTarget 激活进程）显示主窗口。
+        /// 打包激活进程只负责落盘与收尾，随即 ReportCompleted/ReportError 退出，
+        /// 使主窗口脱离 Share Host 对分享目标进程的生命周期管理。</summary>
+        private static void StartUiProcess(string? dir, string? error)
+        {
+            try
+            {
+                string exe = System.Diagnostics.Process.GetCurrentProcess().MainModule!.FileName!;
+                string args = dir != null
+                    ? $"--share-dir \"{dir}\""
+                    : $"--share-error \"{(error ?? "").Replace('"', '\'')}\"";
+                var psi = new System.Diagnostics.ProcessStartInfo(exe, args)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(exe)!,
+                };
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch { /* 窗口进程没起来也不中断本进程的收尾 */ }
+        }
+
         protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
             var activatedArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
@@ -75,32 +97,45 @@ namespace AgentShareBridge
                 activatedArgs.Data is ShareTargetActivatedEventArgs shareArgs)
             {
                 var op = shareArgs.ShareOperation;
-                bool reported = false;
                 try
                 {
+                    // 本进程是 ShareTarget 激活进程，只负责把分享内容落盘，随后立即收尾退出；
+                    // 主窗口交给独立的桌面进程（StartUiProcess），不再受 Share Host 的生命周期约束。
                     var payload = await CollectPayloadAsync(op.Data);
-                    // 先创建并激活主窗口，再调 ReportCompleted()：
-                    // 若在窗口建立前通知完成，冷启动构造 MainWindow 超过 ~500ms 时
-                    // Windows Share Host 会判定无活动窗口并直接回收 AppX 容器（静默闪退）。
-                    _window = new MainWindow(payload);
-                    _window.Activate();
+                    StartUiProcess(payload.Dir, null);
                     op.ReportCompleted();
-                    reported = true;
-                    // 顺带清理过期分享目录（后台跑，不挡窗口）
-                    _ = Task.Run(CleanupOldShares);
+                    // WinUI 3 在没有窗口时，OnLaunched 返回并不会让进程退出，必须显式退出；
+                    // 否则本进程会继续存活，直到 Share Host 在 ReportCompleted 后约 10 秒回收它
+                    Environment.Exit(0);
                 }
                 catch (Exception ex)
                 {
-                    if (!reported)
-                    {
-                        try { op.ReportError(ex.Message); } catch { }
-                    }
-                    if (_window == null)
-                    {
-                        _window = new MainWindow(SharePayload.Failed(ex.Message));
-                        _window.Activate();
-                    }
+                    StartUiProcess(null, ex.Message);
+                    try { op.ReportError(ex.Message); }
+                    catch { /* 向分享源上报失败也不影响本进程退出 */ }
+                    Environment.Exit(0);
                 }
+                return;
+            }
+
+            // 解耦入口：普通桌面进程收到落盘目录 / 错误信息，显示主窗口
+            var argv = Environment.GetCommandLineArgs();
+            int shareIdx = Array.IndexOf(argv, "--share-dir");
+            if (shareIdx >= 0 && shareIdx + 1 < argv.Length && Directory.Exists(argv[shareIdx + 1]))
+            {
+                string dir = Path.GetFullPath(argv[shareIdx + 1]);
+                _window = new MainWindow(new SharePayload(dir,
+                    Directory.GetFiles(dir, "*", SearchOption.AllDirectories).ToList(), null));
+                _window.Activate();
+                // 顺带清理过期分享目录：放在窗口进程里做——激活进程收尾即退出，留给它做永远执行不到
+                _ = Task.Run(CleanupOldShares);
+                return;
+            }
+            int errIdx = Array.IndexOf(argv, "--share-error");
+            if (errIdx >= 0 && errIdx + 1 < argv.Length)
+            {
+                _window = new MainWindow(SharePayload.Failed(argv[errIdx + 1]));
+                _window.Activate();
                 return;
             }
 
@@ -190,7 +225,7 @@ namespace AgentShareBridge
         private const int SW_SHOW = 5;
 
         /// <summary>删除 AgentShares 下超过保留天数的分享目录。
-        /// 在每次分享激活时调用——这个目录只在转发时增长，所以"use 时清理"等于定期清理。</summary>
+        /// 每次分享窗口进程启动时调用——这个目录只在转发时增长，所以"use 时清理"等于定期清理。</summary>
         private static void CleanupOldShares()
         {
             const int retentionDays = 7;
