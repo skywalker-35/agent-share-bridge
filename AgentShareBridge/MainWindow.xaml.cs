@@ -339,12 +339,28 @@ namespace AgentShareBridge
             double fixedH = 32 + TitleText.DesiredSize.Height + FooterPanel.DesiredSize.Height
                 + Root.RowSpacing * 3 + Root.Margin.Bottom + 8;
             CardsScroll.MaxHeight = Math.Max(200, maxDip - fixedH);
+
+            // 提示词框定高：取屏幕预算，上限用 XAML 里的 Height（大屏取值），下限 60。
+            // 只减不增：输入不影响布局；发送进度行展开时只缩框让位，不让卡片区触顶出滚动条。
+            // 留 8dip 余量，避免卡片区恰好触到 MaxHeight。
+            // 卡片区直接量 CardsGrid 而不是 CardsScroll：后者此时已被上面的 MaxHeight 截断，量不出真实内容高度
+            CardsGrid.Measure(infinite);
+            double othersH = CardsGrid.DesiredSize.Height - PromptBox.DesiredSize.Height;
+            PromptBox.Height = Math.Min(PromptBox.Height, Math.Max(60, Math.Floor(maxDip - fixedH - othersH - 8)));
+
             CardsScroll.Measure(infinite);
             double heightDip = fixedH + CardsScroll.DesiredSize.Height;
             if (heightDip > maxDip) heightDip = maxDip;
             AppWindow.ResizeClient(new SizeInt32(
                 (int)Math.Ceiling(WindowWidthDip * scale),
                 (int)Math.Ceiling(heightDip * scale)));
+
+            // 初始位置由系统级联决定，长高后底边可能伸到任务栏下面：超出时上移，底边贴住工作区下沿
+            var pos = AppWindow.Position;
+            int maxTop = area.WorkArea.Y + area.WorkArea.Height - AppWindow.Size.Height;
+            if (pos.Y > maxTop)
+                AppWindow.Move(new PointInt32(pos.X, Math.Max(area.WorkArea.Y, maxTop)));
+
             App.BringToFront(this);
         }
 

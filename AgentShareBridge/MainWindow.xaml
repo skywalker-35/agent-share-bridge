@@ -310,8 +310,10 @@
                     </Button>
                 </Grid>
 
+                <!-- 定高、超出框内滚动：窗口不可拉伸、高度加载时算定，框若随输入长高会把底栏顶出窗口。
+                     200 是大屏取值；小屏放不下时由 ResizeToFit 按屏幕剩余空间调小（只减不增） -->
                 <TextBox x:Name="PromptBox" FontSize="13"
-                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="200"
+                         AcceptsReturn="True" TextWrapping="Wrap" Height="200"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"/>
 
                 <!-- 参照元素：通过 XAML ThemeResource 解析画刷，避免代码里兜底色与系统主题色不一致 -->
